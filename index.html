@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#02060f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>JARVIS</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* ===== STEP 1: LOOK AND FEEL (colors live here) ===== */
+:root{--bg:#02060f;--panel:#07162b;--line:#12408a;--blue:#2fa8ff;--ice:#bfe6ff}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{display:flex;flex-direction:column;max-width:560px;margin:auto;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);
+  background:radial-gradient(ellipse at 50% 15%,#0a2a55 0,var(--bg) 62%) var(--bg);color:var(--ice);font:500 17px Rajdhani,system-ui,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+h1{font:700 20px Orbitron,sans-serif;letter-spacing:.25em;color:var(--blue);text-shadow:0 0 14px var(--blue)}
+#status{font-size:14px;opacity:.7}
+.tools{display:flex;gap:8px}
+.tools button{min-width:44px;height:40px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--blue);font:600 15px Rajdhani,sans-serif}
+#reactor{align-self:center;width:156px;height:156px;border:0;background:none;border-radius:50%;margin:4px 0 8px;filter:drop-shadow(0 0 16px rgba(47,168,255,.65))}
+#reactor g{transform-box:fill-box;transform-origin:center}
+.r1{animation:spin 18s linear infinite}.r2{animation:spin 11s linear infinite reverse}
+.core{animation:pulse 3s ease-in-out infinite}
+#reactor.on .r1{animation-duration:2.5s}#reactor.on .r2{animation-duration:1.6s}
+#reactor.on{filter:drop-shadow(0 0 30px #5fd0ff)}#reactor.on .core{animation-duration:.8s}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:6px 2px;border-top:1px solid var(--line)}
+.b{max-width:86%;padding:9px 13px;border-radius:4px 14px 14px 14px;background:rgba(7,22,43,.85);border:1px solid var(--line);border-left:3px solid var(--blue);line-height:1.35;white-space:pre-wrap}
+.b.me{align-self:flex-end;border-radius:14px 4px 14px 14px;border-left:1px solid var(--line);border-right:3px solid var(--blue);color:#fff}
+.b a{display:inline-block;margin-top:4px;padding:8px 12px;border:1px solid var(--blue);border-radius:6px;color:var(--blue);text-decoration:none;box-shadow:0 0 10px rgba(47,168,255,.5)}
+form{display:flex;gap:8px;padding:10px 0}
+input,select{flex:1;min-width:0;height:46px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:#fff;font:500 17px Rajdhani,sans-serif}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+form button{width:64px;border:1px solid var(--blue);border-radius:6px;background:#0b2d5a;color:#fff;font:700 15px Orbitron,sans-serif;box-shadow:0 0 12px rgba(47,168,255,.45)}
+dialog{margin:auto;width:min(92vw,420px);padding:18px;border:1px solid var(--blue);border-radius:10px;background:#04101f;color:var(--ice);box-shadow:0 0 30px rgba(47,168,255,.4)}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog label{display:block;margin:12px 0 4px;font-size:15px}
+dialog p{font-size:14px;opacity:.7;margin-top:10px;line-height:1.3}
+dialog .row{display:flex;gap:8px;margin-top:16px}
+dialog button{flex:1;height:44px;border:1px solid var(--blue);border-radius:6px;background:#0b2d5a;color:#fff;font:600 16px Rajdhani,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>J.A.R.V.I.S</h1><div id="status">Online. Tap the reactor and speak.</div></div>
+  <div class="tools"><button id="lang" aria-label="Switch language">EN</button><button id="cfg" aria-label="Settings">&#9881;</button></div>
+</header>
+
+<button id="reactor" aria-label="Speak to JARVIS">
+  <svg viewBox="0 0 200 200" width="156" height="156">
+    <g class="r1"><circle cx="100" cy="100" r="94" fill="none" stroke="#2fa8ff" stroke-width="2" stroke-dasharray="6 10"/></g>
+    <g class="r2"><circle cx="100" cy="100" r="78" fill="none" stroke="#2fa8ff" stroke-width="5" stroke-dasharray="62 22 18 22"/></g>
+    <circle cx="100" cy="100" r="60" fill="#06203f" stroke="#7fd0ff" stroke-width="2"/>
+    <circle cx="100" cy="100" r="40" fill="none" stroke="#bfe6ff" stroke-width="22" stroke-dasharray="14 11.13" opacity=".85"/>
+    <circle class="core" cx="100" cy="100" r="22" fill="#e8f7ff"/>
+  </svg>
+</button>
+
+<div id="log" aria-live="polite"></div>
+
+<form id="f">
+  <input id="t" placeholder="Type a message..." autocomplete="off" enterkeyhint="send">
+  <button>SEND</button>
+</form>
+
+<dialog id="dlg">
+  <h1 style="font-size:16px">SETTINGS</h1>
+  <label for="key">Anthropic API key</label>
+  <input id="key" type="password" placeholder="sk-ant-..." autocomplete="off">
+  <label for="model">AI model</label>
+  <input id="model">
+  <label><input id="voice" type="checkbox" style="height:auto;width:auto;margin-right:8px">Speak replies aloud</label>
+  <p>Your key is stored only in this browser on this phone.</p>
+  <div class="row"><button id="save">Save</button><button id="close">Close</button></div>
+</dialog>
+
+<script>
+/* ===== STEP 2: SETTINGS SAVED ON THE PHONE ===== */
+const $ = s => document.querySelector(s);
+const get = (k, d) => { try { return localStorage.getItem(k) ?? d } catch { return d } };
+const put = (k, v) => { try { localStorage.setItem(k, v) } catch {} };
+const S = { key: get('jkey',''), model: get('jmodel','claude-sonnet-5-5'), lang: get('jlang','en-IN'), voice: get('jvoice','1') === '1', hist: [] };
+
+/* ===== STEP 3: APP LIST (add your own apps here) =====
+   n = name, a = words you can say (English + Hindi), p = Android package name */
+const APPS = [
+  {n:'WhatsApp', a:['whatsapp','whats app','व्हाट्सएप','वाट्सएप','व्हाट्सऐप'], p:'com.whatsapp'},
+  {n:'YouTube', a:['youtube','you tube','यूट्यूब','यूट्यब'], p:'com.google.android.youtube'},
+  {n:'Chrome', a:['chrome','क्रोम'], p:'com.android.chrome'},
+  {n:'Gmail', a:['gmail','जीमेल'], p:'com.google.android.gm'},
+  {n:'Maps', a:['maps','map','मैप','नक्शा'], p:'com.google.android.apps.maps'},
+  {n:'Instagram', a:['instagram','इंस्टाग्राम'], p:'com.instagram.android'},
+  {n:'Facebook', a:['facebook','फेसबुक'], p:'com.facebook.katana'},
+  {n:'Telegram', a:['telegram','टेलीग्राम'], p:'org.telegram.messenger'},
+  {n:'Spotify', a:['spotify','स्पॉटिफाई'], p:'com.spotify.music'},
+  {n:'Google Pay', a:['google pay','gpay','गूगल पे'], p:'com.google.android.apps.nbu.paisa.user'},
+  {n:'PhonePe', a:['phonepe','phone pe','फोनपे'], p:'com.phonepe.app'},
+  {n:'Play Store', a:['play store','playstore','प्ले स्टोर'], p:'com.android.vending'},
+  {n:'Camera', a:['camera','कैमरा'], p:'com.sec.android.app.camera'},
+  {n:'Gallery', a:['gallery','गैलरी'], p:'com.sec.android.gallery3d'},
+  {n:'Calculator', a:['calculator','कैलकुलेटर'], p:'com.sec.android.app.popupcalculator'},
+  {n:'Clock', a:['clock','alarm','घड़ी','अलार्म'], p:'com.sec.android.app.clockpackage'},
+  {n:'Messages', a:['messages','message','मैसेज','संदेश'], p:'com.samsung.android.messaging'},
+  {n:'Contacts', a:['contacts','कॉन्टैक्ट','संपर्क'], p:'com.samsung.android.app.contacts'},
+  {n:'My Files', a:['my files','files','फाइल'], p:'com.sec.android.app.myfiles'},
+  {n:'Samsung Internet', a:['samsung internet','इंटरनेट'], p:'com.sec.android.app.sbrowser'},
+  {n:'Settings', a:['settings','setting','सेटिंग'], i:'action=android.settings.SETTINGS'},
+  {n:'Phone', a:['phone','dialer','dial','फोन','डायलर'], u:'tel:'}
+];
+const OPEN_WORDS = /(open|launch|start|run|khol|kholo|kholna|खोल|चालू|शुरू|चला)/i;
+
+/* ===== STEP 4: CHAT SCREEN ===== */
+function bubble(text, who) {
+  const d = document.createElement('div');
+  d.className = 'b ' + (who || 'ai');
+  d.textContent = text;
+  $('#log').appendChild(d);
+  $('#log').scrollTop = 1e9;
+  return d;
+}
+function say(text) { bubble(text, 'ai'); speak(text); }
+
+/* ===== STEP 5: JARVIS SPEAKS (Hindi or English) ===== */
+function speak(text) {
+  if (!S.voice || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const hindi = /[\u0900-\u097F]/.test(text);
+  u.lang = hindi ? 'hi-IN' : 'en-IN';
+  const v = speechSynthesis.getVoices().find(x => x.lang.replace('_','-').toLowerCase() === u.lang.toLowerCase())
+         || speechSynthesis.getVoices().find(x => x.lang.toLowerCase().startsWith(u.lang.slice(0,2)));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
+
+/* ===== STEP 6: JARVIS LISTENS ===== */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+function setListening(on) {
+  listening = on;
+  $('#reactor').classList.toggle('on', on);
+  $('#status').textContent = on ? 'Listening...' : 'Online. Tap the reactor and speak.';
+}
+function listen() {
+  if (!SR) return say('Voice input needs Chrome or Samsung Internet, opened from an https address.');
+  if (listening) { rec.stop(); return; }
+  speechSynthesis.cancel();
+  rec = new SR();
+  rec.lang = S.lang;
+  rec.interimResults = false;
+  rec.onstart = () => setListening(true);
+  rec.onend = () => setListening(false);
+  rec.onerror = e => bubble(e.error === 'not-allowed'
+    ? 'Microphone blocked. Allow the microphone for this site in Chrome settings.'
+    : 'Voice error: ' + e.error, 'ai');
+  rec.onresult = e => handle(e.results[0][0].transcript);
+  rec.start();
+}
+
+/* ===== STEP 7: OPENING APPS ===== */
+function openApp(app) {
+  const hindi = S.lang === 'hi-IN';
+  const url = app.u || 'intent:#Intent;' + (app.i || 'action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=' + app.p) + ';end';
+  const d = bubble(hindi ? app.n + ' खोल रहा हूँ।' : 'Opening ' + app.n + '.', 'ai');
+  speak(hindi ? app.n + ' खोल रहा हूँ।' : 'Opening ' + app.n);
+  const a = document.createElement('a');
+  a.href = url; a.textContent = (hindi ? 'खोलने के लिए टैप करें: ' : 'Tap to open ') + app.n;
+  d.appendChild(document.createElement('br')); d.appendChild(a);
+  setTimeout(() => { location.href = url }, 700); // automatic try; the button is the backup
+}
+
+/* ===== STEP 8: DECIDING WHAT TO DO WITH WHAT YOU SAID ===== */
+function handle(raw) {
+  const text = raw.trim();
+  if (!text) return;
+  bubble(text, 'me');
+  const low = text.toLowerCase();
+  const hindi = /[\u0900-\u097F]/.test(text) || S.lang === 'hi-IN';
+
+  if (OPEN_WORDS.test(low)) {
+    const app = APPS.find(x => x.a.some(w => low.includes(w)));
+    if (app) return openApp(app);
+  }
+  if (/(what('s| is)? the time|current time|time kya|samay|समय|टाइम)/i.test(low))
+    return say(new Date().toLocaleTimeString(hindi ? 'hi-IN' : 'en-IN', {hour:'numeric', minute:'2-digit'}));
+  if (/(date|tarikh|तारीख|तारिख|आज कौन सा दिन)/i.test(low))
+    return say(new Date().toLocaleDateString(hindi ? 'hi-IN' : 'en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'}));
+  const q = low.match(/^(?:search|google)\s+(?:for\s+)?(.+)/) || text.match(/^(.+?)\s*(?:खोजो|सर्च करो)$/);
+  if (q) {
+    const url = 'https://www.google.com/search?q=' + encodeURIComponent(q[1]);
+    const d = bubble(hindi ? 'गूगल पर खोज रहा हूँ।' : 'Searching Google.', 'ai');
+    const a = document.createElement('a'); a.href = url; a.textContent = q[1];
+    d.appendChild(document.createElement('br')); d.appendChild(a);
+    return speak(hindi ? 'गूगल पर खोज रहा हूँ।' : 'Searching Google.');
+  }
+  ask(text);
+}
+
+/* ===== STEP 9: THE AI BRAIN ===== */
+async function ask(text) {
+  if (!S.key) { say('I need an API key first. Tap the gear icon.'); return $('#dlg').showModal(); }
+  S.hist.push({role:'user', content:text});
+  S.hist = S.hist.slice(-10);
+  const wait = bubble('...', 'ai');
+  $('#status').textContent = 'Thinking...';
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': S.key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: S.model, max_tokens: 400,
+        system: 'You are JARVIS, a calm, witty personal assistant on the user\'s phone. Reply in the language the user wrote: Hindi in Devanagari script, or English. Keep answers short (1 to 3 sentences) in plain text with no markdown, because they are read aloud.',
+        messages: S.hist
+      })
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error?.message || r.status);
+    const reply = data.content.filter(c => c.type === 'text').map(c => c.text).join(' ').trim();
+    S.hist.push({role:'assistant', content:reply});
+    wait.remove(); say(reply);
+  } catch (e) {
+    S.hist.pop();
+    wait.textContent = 'Could not reach the AI: ' + e.message;
+  }
+  $('#status').textContent = 'Online. Tap the reactor and speak.';
+}
+
+/* ===== STEP 10: BUTTONS ===== */
+$('#reactor').onclick = listen;
+$('#f').onsubmit = e => { e.preventDefault(); const v = $('#t').value; $('#t').value = ''; handle(v); };
+const showLang = () => { $('#lang').textContent = S.lang === 'hi-IN' ? 'हि' : 'EN'; };
+$('#lang').onclick = () => {
+  S.lang = S.lang === 'hi-IN' ? 'en-IN' : 'hi-IN'; put('jlang', S.lang); showLang();
+  bubble(S.lang === 'hi-IN' ? 'अब मैं हिंदी सुन रहा हूँ।' : 'Now listening in English.', 'ai');
+};
+$('#cfg').onclick = () => { $('#key').value = S.key; $('#model').value = S.model; $('#voice').checked = S.voice; $('#dlg').showModal(); };
+$('#close').onclick = () => $('#dlg').close();
+$('#save').onclick = () => {
+  S.key = $('#key').value.trim(); S.model = $('#model').value.trim() || 'claude-sonnet-5-5'; S.voice = $('#voice').checked;
+  put('jkey', S.key); put('jmodel', S.model); put('jvoice', S.voice ? '1' : '0');
+  $('#dlg').close(); bubble('Settings saved.', 'ai');
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+showLang();
+bubble('JARVIS online. Try: "open WhatsApp", "what time is it", or ask me anything.', 'ai');
+</script>
+</body>
+</html>
